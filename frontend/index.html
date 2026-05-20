@@ -184,6 +184,18 @@
           <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider group-hover:text-[#fb923c] transition-colors">Serves</span>
           <span class="font-lexend text-2xl font-bold text-on-surface group-hover:text-[#fb923c] transition-colors" id="stat-serves">—</span>
         </div>
+        <div class="flex flex-col min-w-[60px] cursor-pointer group" onclick="setFilter('set'); showView('results')" title="Filter by sets">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider group-hover:text-[#fbbf24] transition-colors">Sets</span>
+          <span class="font-lexend text-2xl font-bold text-on-surface group-hover:text-[#fbbf24] transition-colors" id="stat-sets">—</span>
+        </div>
+        <div class="flex flex-col min-w-[60px] cursor-pointer group" onclick="setFilter('spike'); showView('results')" title="Filter by spikes">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider group-hover:text-[#f87171] transition-colors">Spikes</span>
+          <span class="font-lexend text-2xl font-bold text-on-surface group-hover:text-[#f87171] transition-colors" id="stat-spikes">—</span>
+        </div>
+        <div class="flex flex-col min-w-[60px] cursor-pointer group" onclick="setFilter('block'); showView('results')" title="Filter by blocks">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider group-hover:text-[#22d3ee] transition-colors">Blocks</span>
+          <span class="font-lexend text-2xl font-bold text-on-surface group-hover:text-[#22d3ee] transition-colors" id="stat-blocks">—</span>
+        </div>
         <div class="flex flex-col min-w-[60px] cursor-pointer group" onclick="setFilter('rally'); showView('results')" title="Filter by rallies">
           <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider group-hover:text-[#38bdf8] transition-colors">Rallies</span>
           <span class="font-lexend text-2xl font-bold text-on-surface group-hover:text-[#38bdf8] transition-colors" id="stat-rallies">—</span>
@@ -252,7 +264,7 @@
               <span class="font-space text-[10px] uppercase tracking-widest text-on-surface-variant">Ball Presence &amp; Hit Timeline</span>
             </div>
             <div class="relative">
-              <canvas id="timeline-canvas" class="w-full rounded-sm" style="height:72px;display:block;background:#0c0e12;"></canvas>
+              <canvas id="timeline-canvas" class="w-full rounded-sm" style="height:92px;display:block;background:#0c0e12;"></canvas>
               <div id="timeline-tooltip" class="hidden absolute pointer-events-none bg-surface-container-highest border border-outline-variant px-2 py-1 text-[10px] font-space whitespace-nowrap z-10"></div>
             </div>
             <div class="flex justify-between mt-1.5 px-0.5">
@@ -280,6 +292,9 @@
               <button onclick="setFilter('hit')"   id="chip-hit"   class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Hits</button>
               <button onclick="setFilter('dig')"   id="chip-dig"   class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Digs</button>
               <button onclick="setFilter('serve')" id="chip-serve" class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Serves</button>
+              <button onclick="setFilter('set')"   id="chip-set"   class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Sets</button>
+              <button onclick="setFilter('spike')" id="chip-spike" class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Spikes</button>
+              <button onclick="setFilter('block')" id="chip-block" class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Blocks</button>
               <button onclick="setFilter('rally')" id="chip-rally" class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Rallies</button>
             </div>
           </div>
@@ -461,6 +476,9 @@ function renderResults(data) {
   document.getElementById("stat-hits").textContent      = data.events?.total_hits   ?? "—";
   document.getElementById("stat-digs").textContent      = data.events?.total_digs   ?? "—";
   document.getElementById("stat-serves").textContent    = data.events?.total_serves ?? "—";
+  document.getElementById("stat-sets").textContent      = data.events?.total_sets   ?? "—";
+  document.getElementById("stat-spikes").textContent    = data.events?.total_spikes ?? "—";
+  document.getElementById("stat-blocks").textContent    = data.events?.total_blocks ?? "—";
   document.getElementById("stat-rallies").textContent   = data.events?.rallies?.length ?? "—";
   document.getElementById("stat-duration").textContent  = data.duration_seconds + "s";
   document.getElementById("stat-frames").textContent    = data.frame_count.toLocaleString();
@@ -479,10 +497,13 @@ function renderResults(data) {
 // ── Event list ────────────────────────────────────────────────────────────────
 
 const BADGE = {
-  hit:   { bg: "rgba(124,58,237,0.13)", color: "#a78bfa", border: "rgba(124,58,237,0.33)" },
-  dig:   { bg: "rgba(5,150,105,0.13)",  color: "#34d399", border: "rgba(5,150,105,0.33)"  },
-  serve: { bg: "rgba(217,119,6,0.13)",  color: "#fb923c", border: "rgba(217,119,6,0.33)"  },
-  rally: { bg: "rgba(8,145,178,0.13)",  color: "#38bdf8", border: "rgba(8,145,178,0.33)"  },
+  hit:   { bg: "rgba(124,58,237,0.13)",  color: "#a78bfa", border: "rgba(124,58,237,0.33)"  },
+  dig:   { bg: "rgba(5,150,105,0.13)",   color: "#34d399", border: "rgba(5,150,105,0.33)"   },
+  serve: { bg: "rgba(217,119,6,0.13)",   color: "#fb923c", border: "rgba(217,119,6,0.33)"   },
+  set:   { bg: "rgba(217,168,0,0.13)",   color: "#fbbf24", border: "rgba(217,168,0,0.33)"   },
+  spike: { bg: "rgba(220,38,38,0.13)",   color: "#f87171", border: "rgba(220,38,38,0.33)"   },
+  block: { bg: "rgba(8,178,178,0.13)",   color: "#22d3ee", border: "rgba(8,178,178,0.33)"   },
+  rally: { bg: "rgba(8,145,178,0.13)",   color: "#38bdf8", border: "rgba(8,145,178,0.33)"   },
 };
 
 function setFilter(f) {
@@ -512,6 +533,9 @@ function renderEventList() {
   (data.events?.hits    || []).forEach(h => events.push({ type: "hit",   ...h }));
   (data.events?.digs    || []).forEach(h => events.push({ type: "dig",   ...h }));
   (data.events?.serves  || []).forEach(h => events.push({ type: "serve", ...h }));
+  (data.events?.sets    || []).forEach(h => events.push({ type: "set",   ...h }));
+  (data.events?.spikes  || []).forEach(h => events.push({ type: "spike", ...h }));
+  (data.events?.blocks  || []).forEach(h => events.push({ type: "block", ...h }));
   (data.events?.rallies || []).forEach(r => events.push({ type: "rally", ...r }));
 
   if (activeFilter !== "all") events = events.filter(e => e.type === activeFilter);
@@ -519,7 +543,7 @@ function renderEventList() {
   if (sortOrder === "time") {
     events.sort((a, b) => (a.time_seconds ?? a.start_time) - (b.time_seconds ?? b.start_time));
   } else {
-    const ord = { serve: 0, hit: 1, dig: 2, rally: 3 };
+    const ord = { serve: 0, spike: 1, dig: 2, set: 3, block: 4, hit: 5, rally: 6 };
     events.sort((a, b) => ord[a.type] - ord[b.type] || (a.time_seconds ?? a.start_time) - (b.time_seconds ?? b.start_time));
   }
 
@@ -581,38 +605,48 @@ function renderTimeline(data) {
   if (!total) return;
 
   const LEGEND_W = 54, TW = W - LEGEND_W;
-  const EY = 4, RY = 32, BY = 52;
+  const ROW_H = 7, ROW_GAP = 8;
+  const EY = 3, RY = EY + 6 * ROW_GAP + 4, BY = RY + 16 + 4;
   const fx = f => LEGEND_W + (f / total) * TW;
 
   ctx.fillStyle = "#0c0e12"; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = "#080a0e"; ctx.fillRect(0, 0, LEGEND_W, H);
 
-  ctx.font = "9px 'Space Grotesk', sans-serif";
-  ctx.fillStyle = "#a78bfa"; ctx.fillText("hits",    6, EY + 9);
-  ctx.fillStyle = "#34d399"; ctx.fillText("digs",    6, EY + 19);
-  ctx.fillStyle = "#fb923c"; ctx.fillText("serves",  6, EY + 29);
-  ctx.fillStyle = "#38bdf8"; ctx.fillText("rallies", 6, RY + 11);
-  ctx.fillStyle = "#00ff85"; ctx.fillText("ball",    6, BY + 10);
+  ctx.font = "8px 'Space Grotesk', sans-serif";
+  const labels = [
+    { color: "#a78bfa", text: "hit",   y: EY + ROW_H },
+    { color: "#34d399", text: "dig",   y: EY + ROW_H + ROW_GAP },
+    { color: "#fb923c", text: "srv",   y: EY + ROW_H + 2 * ROW_GAP },
+    { color: "#fbbf24", text: "set",   y: EY + ROW_H + 3 * ROW_GAP },
+    { color: "#f87171", text: "spk",   y: EY + ROW_H + 4 * ROW_GAP },
+    { color: "#22d3ee", text: "blk",   y: EY + ROW_H + 5 * ROW_GAP },
+    { color: "#38bdf8", text: "rally", y: RY + 10 },
+    { color: "#00ff85", text: "ball",  y: BY + 9 },
+  ];
+  labels.forEach(l => { ctx.fillStyle = l.color; ctx.fillText(l.text, 4, l.y); });
 
   (data.events?.rallies || []).forEach(r => {
     ctx.fillStyle = "rgba(56,189,248,0.18)";
-    ctx.fillRect(fx(r.start_frame), RY, fx(r.end_frame) - fx(r.start_frame), 16);
+    ctx.fillRect(fx(r.start_frame), RY, fx(r.end_frame) - fx(r.start_frame), 14);
   });
 
   const ballSet = new Set(data.ball_positions.map(p => p.frame));
   const bw = Math.max(1, TW / total * 1.5);
   ctx.fillStyle = "#166534";
   for (let f = 0; f < total; f++) {
-    if (ballSet.has(f)) ctx.fillRect(fx(f), BY, bw, 14);
+    if (ballSet.has(f)) ctx.fillRect(fx(f), BY, bw, 12);
   }
 
-  const mark = (evs, color, y) => {
+  const mark = (evs, color, row) => {
     ctx.fillStyle = color;
-    (evs || []).forEach(e => ctx.fillRect(fx(e.frame) - 1, y, 2, 8));
+    (evs || []).forEach(e => ctx.fillRect(fx(e.frame) - 1, EY + row * ROW_GAP, 2, ROW_H));
   };
-  mark(data.events?.hits,   "#a78bfa", EY);
-  mark(data.events?.digs,   "#34d399", EY + 10);
-  mark(data.events?.serves, "#fb923c", EY + 20);
+  mark(data.events?.hits,   "#a78bfa", 0);
+  mark(data.events?.digs,   "#34d399", 1);
+  mark(data.events?.serves, "#fb923c", 2);
+  mark(data.events?.sets,   "#fbbf24", 3);
+  mark(data.events?.spikes, "#f87171", 4);
+  mark(data.events?.blocks, "#22d3ee", 5);
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -651,6 +685,9 @@ function _sortedEventsAll() {
   (analysisResult.events?.hits    || []).forEach(h => evs.push({ type: "hit",   ...h }));
   (analysisResult.events?.digs    || []).forEach(h => evs.push({ type: "dig",   ...h }));
   (analysisResult.events?.serves  || []).forEach(h => evs.push({ type: "serve", ...h }));
+  (analysisResult.events?.sets    || []).forEach(h => evs.push({ type: "set",   ...h }));
+  (analysisResult.events?.spikes  || []).forEach(h => evs.push({ type: "spike", ...h }));
+  (analysisResult.events?.blocks  || []).forEach(h => evs.push({ type: "block", ...h }));
   (analysisResult.events?.rallies || []).forEach(r => evs.push({ type: "rally", ...r }));
   evs.sort((a, b) => (a.time_seconds ?? a.start_time) - (b.time_seconds ?? b.start_time));
   return evs;
@@ -722,6 +759,9 @@ document.getElementById("timeline-canvas").addEventListener("mousemove", e => {
   scan(analysisResult.events?.hits,   "hit");
   scan(analysisResult.events?.digs,   "dig");
   scan(analysisResult.events?.serves, "serve");
+  scan(analysisResult.events?.sets,   "set");
+  scan(analysisResult.events?.spikes, "spike");
+  scan(analysisResult.events?.blocks, "block");
 
   // Rallies: hovered over a rally band
   (analysisResult.events?.rallies || []).forEach(r => {

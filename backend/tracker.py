@@ -20,12 +20,28 @@ IOU_THRESHOLD = 0.3
 MAX_MISSED_FRAMES = 15
 PERSON_CONF = 0.4
 
-HIT_ACCEL_THRESHOLD    = 15.0  # px/frame² — magnitude of velocity change at contact
-HIT_COOLDOWN_SECONDS   = 0.3   # minimum gap between registered hits
+HIT_ACCEL_THRESHOLD    = 18.0  # px/frame² — magnitude of velocity change at contact
+HIT_COOLDOWN_SECONDS   = 0.6   # minimum gap between registered hits
 HIT_SMOOTH_WINDOW      = 5     # frames averaged before velocity calc
 DIG_INCOMING_DOWN_DEG  = 20    # ball must be falling ≥ this many degrees below horizontal
 DIG_OUTGOING_UP_DEG    = 20    # ball must leave ≥ this many degrees above horizontal
 MIN_RALLY_FRAMES = 10
+
+VEL_WINDOW          = 3     # frames each side used to estimate in/out velocity
+MIN_CONTACT_SPEED   = 3.0   # px/frame — both in & out must exceed this (kills jitter)
+MAX_BALL_SPEED_FRAC = 0.18  # cap on per-frame speed as fraction of frame width;
+                            # faster than this = bad detection (teleport), not a contact
+EVENT_MIN_BALL_CONF = 0.35  # contacts use only YOLO detections this confident — the
+                            # color fallback & low-conf boxes lock onto jerseys, lines,
+                            # and on-screen graphics and manufacture phantom hits
+
+SPIKE_OUTGOING_SPEED   = 22.0  # px/frame — fast downward exit classifies as spike
+SET_INCOMING_MAX_SPEED = 18.0  # px/frame — sets receive slow-to-moderate balls
+SET_OUTGOING_MIN_SPEED = 5.0   # px/frame — set must deliver meaningful pace upward
+BLOCK_HZ_FRACTION      = 0.55  # outgoing velocity must be ≥55% horizontal for block
+PLAYER_CONTACT_RADIUS  = 0.14  # fraction of frame width — max dist to nearest player
+SERVE_WINDOW_FRAMES    = 45    # frames after rally start to look for a serve
+SERVE_MAX_INCOMING     = 4.0   # px/frame — ball near-stationary before serve
 
 K_RATIO   = 4.0  # conservative GPU/CPU speed ratio (measured 3.3x, padded to 4x so GPU never waits)
 CPU_CORES = 4    # P-cores to give the CPU worker
@@ -275,57 +291,122 @@ def _smooth_positions(ball_positions):
     return smoothed
 
 
-def _detect_events(ball_positions, fps):
-    if len(ball_positions) < 3:
-        return {"hits": [], "rallies": [], "total_hits": 0}
+def _nearest_player_dist(frame_idx, bx, by, player_tracks_by_frame):
+    for entry in player_tracks_by_frame:
+        if entry["frame"] == frame_idx:
+            dists = [((p["cx"] - bx) ** 2 + (p["cy"] - by) ** 2) ** 0.5
+                     for p in entry["players"]]
+            return min(dists) if dists else float("inf")
+    return float("inf")
 
-    smoothed = _smooth_positions(ball_positions)
+
+def _windowed_velocity(smoothed, i, direction, window=VEL_WINDOW, max_gap=2):
+    """Average per-frame velocity over `window` contiguous frames starting at i.
+    direction=-1 looks backward (incoming), +1 forward (outgoing). Averaging over
+    several frames suppresses single-frame detection jitter that a 1-frame
+    difference would amplify into a phantom contact. Returns (vx, vy) or None."""
+    pts = [smoothed[i]]
+    for step in range(1, window + 1):
+        j = i + direction * step
+        if j < 0 or j >= len(smoothed):
+            break
+        prev = i + direction * (step - 1)
+        if abs(smoothed[j]["frame"] - smoothed[prev]["frame"]) > max_gap:
+            break
+        pts.append(smoothed[j])
+    if len(pts) < 2:
+        return None
+    first, last = (pts[0], pts[-1]) if direction > 0 else (pts[-1], pts[0])
+    dframes = last["frame"] - first["frame"]
+    if dframes == 0:
+        return None
+    return ((last["x"] - first["x"]) / dframes,
+            (last["y"] - first["y"]) / dframes)
+
+
+def _detect_events(ball_positions, fps, player_tracks_by_frame=None, frame_w=1920):
+    # Contacts run on a clean subset (confident YOLO only); rallies use the full
+    # track further down so ball-presence coverage is unaffected.
+    contact_positions = [
+        p for p in ball_positions
+        if p.get("method") == "yolo" and p.get("confidence", 0) >= EVENT_MIN_BALL_CONF
+    ]
+
+    smoothed = _smooth_positions(contact_positions)
     cooldown_frames = int(fps * HIT_COOLDOWN_SECONDS)
     last_hit_frame = -cooldown_frames - 1
 
-    hits = []
-    digs = []
-    for i in range(1, len(smoothed) - 1):
-        prev = smoothed[i - 1]
-        cur  = smoothed[i]
-        nxt  = smoothed[i + 1]
+    down_thresh = math.sin(math.radians(DIG_INCOMING_DOWN_DEG))
+    up_thresh   = math.sin(math.radians(DIG_OUTGOING_UP_DEG))
+    contact_radius_px = frame_w * PLAYER_CONTACT_RADIUS
+    max_speed = frame_w * MAX_BALL_SPEED_FRAC
 
-        if cur["frame"] - prev["frame"] > 5 or nxt["frame"] - cur["frame"] > 5:
+    events_by_type = {"hit": [], "dig": [], "set": [], "spike": [], "block": []}
+
+    for i in range(1, len(smoothed) - 1):
+        cur = smoothed[i]
+
+        # Estimate incoming/outgoing velocity over a multi-frame window so a
+        # single jittery detection can't fabricate a contact.
+        v_in  = _windowed_velocity(smoothed, i, -1)
+        v_out = _windowed_velocity(smoothed, i, +1)
+        if v_in is None or v_out is None:
+            continue
+        dx1, dy1 = v_in
+        dx2, dy2 = v_out
+
+        speed_in  = (dx1 ** 2 + dy1 ** 2) ** 0.5
+        speed_out = (dx2 ** 2 + dy2 ** 2) ** 0.5
+
+        # Reject jitter (ball barely moving) and teleports (bad detections).
+        if speed_in < MIN_CONTACT_SPEED or speed_out < MIN_CONTACT_SPEED:
+            continue
+        if speed_in > max_speed or speed_out > max_speed:
             continue
 
-        dx1 = cur["x"] - prev["x"]
-        dy1 = cur["y"] - prev["y"]
-        dx2 = nxt["x"] - cur["x"]
-        dy2 = nxt["y"] - cur["y"]
-
         # Acceleration: magnitude of the velocity-change vector.
-        # Catches reversals, speed spikes, and off-axis redirections that
-        # a pure dot-product check (which requires >90° turn) misses.
         accel = ((dx2 - dx1) ** 2 + (dy2 - dy1) ** 2) ** 0.5
 
         in_cooldown = (cur["frame"] - last_hit_frame) < cooldown_frames
-        if accel > HIT_ACCEL_THRESHOLD and not in_cooldown:
-            orig = ball_positions[i]
-            event = {
-                "frame": orig["frame"],
-                "time_seconds": round(orig["frame"] / fps, 2),
-                "x": orig["x"],
-                "y": orig["y"],
-            }
-            # Dig: ball falling at >= DIG_INCOMING_DOWN_DEG below horizontal,
-            # redirected upward at >= DIG_OUTGOING_UP_DEG above horizontal.
-            # Normalise both vectors so the check is angle-only, not speed-dependent.
-            speed_in  = (dx1 ** 2 + dy1 ** 2) ** 0.5
-            speed_out = (dx2 ** 2 + dy2 ** 2) ** 0.5
-            down_thresh = math.sin(math.radians(DIG_INCOMING_DOWN_DEG))
-            up_thresh   = math.sin(math.radians(DIG_OUTGOING_UP_DEG))
-            # In image coords y increases downward, so dy > 0 means falling.
-            if (speed_in  > 1 and dy1 / speed_in  >  down_thresh and
-                    speed_out > 1 and dy2 / speed_out < -up_thresh):
-                digs.append(event)
-            else:
-                hits.append(event)
-            last_hit_frame = cur["frame"]
+        if accel <= HIT_ACCEL_THRESHOLD or in_cooldown:
+            continue
+
+        orig = contact_positions[i]
+
+        # Skip only when players WERE detected but none are near the contact point.
+        # If dist==inf it means no players detected that frame — don't penalise.
+        if player_tracks_by_frame:
+            dist = _nearest_player_dist(orig["frame"], orig["x"], orig["y"],
+                                        player_tracks_by_frame)
+            if dist != float("inf") and dist > contact_radius_px:
+                continue
+
+        event = {
+            "frame": orig["frame"],
+            "time_seconds": round(orig["frame"] / fps, 2),
+            "x": orig["x"],
+            "y": orig["y"],
+        }
+
+        # In image coords y increases downward, so dy > 0 means falling.
+        incoming_down = speed_in  > 1 and dy1 / speed_in  >  down_thresh
+        outgoing_up   = speed_out > 1 and dy2 / speed_out < -up_thresh
+        outgoing_down = speed_out > 1 and dy2 / speed_out >  down_thresh
+        hz_fraction   = abs(dx2) / speed_out if speed_out > 1 else 0
+
+        if incoming_down and outgoing_up:
+            event_type = "dig"
+        elif outgoing_down and speed_out >= SPIKE_OUTGOING_SPEED:
+            event_type = "spike"
+        elif hz_fraction >= BLOCK_HZ_FRACTION and speed_in > 1 and dx1 * dx2 < 0:
+            event_type = "block"
+        elif outgoing_up and speed_in <= SET_INCOMING_MAX_SPEED and speed_out >= SET_OUTGOING_MIN_SPEED:
+            event_type = "set"
+        else:
+            event_type = "hit"
+
+        events_by_type[event_type].append(event)
+        last_hit_frame = cur["frame"]
 
     rallies = []
     if ball_positions:
@@ -355,33 +436,44 @@ def _detect_events(ball_positions, fps):
                 "duration_seconds": round((prev_frame - start) / fps, 2),
             })
 
-    # Serve: first hit/dig within 20 frames of each rally start
+    # Serve: event within SERVE_WINDOW_FRAMES of a rally start where ball was
+    # near-stationary (incoming speed < SERVE_MAX_INCOMING) — catches jump and
+    # float serves more reliably than a fixed 20-frame window alone.
     serves = []
-    remaining_hits = []
-    remaining_digs = []
     rally_start_frames = [r["start_frame"] for r in rallies]
+    remaining = {k: [] for k in events_by_type}
 
-    for event in hits:
-        is_serve = any(0 <= event["frame"] - s <= 20 for s in rally_start_frames)
-        if is_serve:
+    all_events = [(k, e) for k, evts in events_by_type.items() for e in evts]
+    for event_type, event in all_events:
+        near_rally_start = any(0 <= event["frame"] - s <= SERVE_WINDOW_FRAMES
+                               for s in rally_start_frames)
+        # Reconstruct speed_in from smoothed positions to check ball-at-rest.
+        si = next((j for j, p in enumerate(smoothed)
+                   if p["frame"] == event["frame"]), None)
+        if si and si > 0:
+            p0, p1 = smoothed[si - 1], smoothed[si]
+            spd = ((p1["x"] - p0["x"]) ** 2 + (p1["y"] - p0["y"]) ** 2) ** 0.5
+        else:
+            spd = float("inf")
+
+        if near_rally_start and spd < SERVE_MAX_INCOMING:
             serves.append(event)
         else:
-            remaining_hits.append(event)
-
-    for event in digs:
-        is_serve = any(0 <= event["frame"] - s <= 20 for s in rally_start_frames)
-        if is_serve:
-            serves.append(event)
-        else:
-            remaining_digs.append(event)
+            remaining[event_type].append(event)
 
     return {
-        "hits": remaining_hits,
-        "digs": remaining_digs,
-        "serves": serves,
-        "rallies": rallies,
-        "total_hits": len(remaining_hits),
-        "total_digs": len(remaining_digs),
+        "hits":         remaining["hit"],
+        "digs":         remaining["dig"],
+        "sets":         remaining["set"],
+        "spikes":       remaining["spike"],
+        "blocks":       remaining["block"],
+        "serves":       serves,
+        "rallies":      rallies,
+        "total_hits":   len(remaining["hit"]),
+        "total_digs":   len(remaining["dig"]),
+        "total_sets":   len(remaining["set"]),
+        "total_spikes": len(remaining["spike"]),
+        "total_blocks": len(remaining["block"]),
         "total_serves": len(serves),
     }
 
@@ -503,7 +595,7 @@ def detect_ball(video_path, output_path, job_id=None, active_jobs=None):
 
     frame_count    = total_frames
     detection_rate = (len(all_ball_positions) / frame_count * 100) if frame_count > 0 else 0.0
-    events         = _detect_events(all_ball_positions, fps)
+    events         = _detect_events(all_ball_positions, fps, all_player_tracks, width)
 
     return {
         "frame_count": frame_count,
