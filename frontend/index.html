@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>V-Analytics</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "surface-container": "#1e2024",
+            "on-background": "#e2e2e8",
+            "outline": "#849584",
+            "error": "#ffb4ab",
+            "on-error": "#690005",
+            "on-primary-container": "#007137",
+            "error-container": "#93000a",
+            "on-error-container": "#ffdad6",
+            "outline-variant": "#3b4b3d",
+            "surface-dim": "#111317",
+            "primary-fixed": "#61ff97",
+            "background": "#111317",
+            "primary-fixed-dim": "#00e476",
+            "surface-variant": "#333539",
+            "surface-container-highest": "#333539",
+            "primary-container": "#00ff85",
+            "surface-container-high": "#282a2e",
+            "surface-container-low": "#1a1c20",
+            "on-surface-variant": "#b9cbb9",
+            "surface-container-lowest": "#0c0e12",
+            "on-surface": "#e2e2e8",
+            "surface-bright": "#37393e",
+            "surface-tint": "#00e476",
+            "primary": "#f0ffee",
+            "on-primary": "#003919",
+            "surface": "#111317",
+            "tertiary-container": "#ffdb79",
+            "on-tertiary-container": "#795f01",
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: #111317; }
+    ::-webkit-scrollbar-thumb { background: #333539; border-radius: 4px; }
+    body { font-family: 'Inter', sans-serif; }
+    .font-lexend { font-family: 'Lexend', sans-serif; }
+    .font-space  { font-family: 'Space Grotesk', sans-serif; }
+    .chip-inactive { border-color: #3b4b3d; background: #111317; color: #b9cbb9; }
+    .chip-inactive:hover { background: #333539; }
+    .chip-active  { border-color: #00ff85; background: rgba(0,255,133,0.08); color: #00ff85; }
+  </style>
+</head>
+<body class="bg-background text-on-background h-screen overflow-hidden flex antialiased">
+
+  <!-- Sidebar -->
+  <nav class="fixed left-0 top-0 h-full flex flex-col py-8 w-64 border-r border-[#2D3139] bg-[#0F1115] z-20 flex-shrink-0">
+    <div class="px-6 mb-8">
+      <h1 class="font-lexend text-xl font-bold tracking-tighter text-[#00FF85]">V-ANALYTICS</h1>
+      <p class="text-[10px] uppercase text-gray-500 tracking-wider mt-1">Volleyball Intelligence</p>
+    </div>
+    <ul class="flex flex-col w-full flex-1 font-lexend text-xs uppercase tracking-widest">
+      <li id="nav-upload" class="w-full cursor-pointer" onclick="showView('upload')">
+        <a class="flex items-center gap-4 px-6 py-4 transition-all duration-150"></a>
+      </li>
+      <li id="nav-analysis" class="w-full cursor-pointer" onclick="showView('results')">
+        <a class="flex items-center gap-4 px-6 py-4 transition-all duration-150"></a>
+      </li>
+      <li class="w-full text-gray-600 hover:bg-[#1A1D23] hover:text-gray-400 cursor-pointer transition-all duration-150" onclick="showComingSoon('Player Data')">
+        <span class="flex items-center gap-4 px-6 py-4">
+          <span class="material-symbols-outlined text-[20px]">query_stats</span>
+          <span class="flex-1">Player Data</span>
+          <span class="text-[8px] px-1.5 py-0.5 border border-outline-variant text-on-surface-variant tracking-wider">Soon</span>
+        </span>
+      </li>
+      <li class="w-full text-gray-600 hover:bg-[#1A1D23] hover:text-gray-400 cursor-pointer transition-all duration-150" onclick="showComingSoon('Heatmaps')">
+        <span class="flex items-center gap-4 px-6 py-4">
+          <span class="material-symbols-outlined text-[20px]">grain</span>
+          <span class="flex-1">Heatmaps</span>
+          <span class="text-[8px] px-1.5 py-0.5 border border-outline-variant text-on-surface-variant tracking-wider">Soon</span>
+        </span>
+      </li>
+      <li class="mt-auto border-t border-[#2D3139] text-gray-600 hover:bg-[#1A1D23] hover:text-gray-400 cursor-pointer transition-all duration-150" onclick="showComingSoon('Settings')">
+        <span class="flex items-center gap-4 px-6 py-4">
+          <span class="material-symbols-outlined text-[20px]">settings</span>
+          <span class="flex-1">Settings</span>
+          <span class="text-[8px] px-1.5 py-0.5 border border-outline-variant text-on-surface-variant tracking-wider">Soon</span>
+        </span>
+      </li>
+    </ul>
+  </nav>
+
+  <!-- Content -->
+  <div class="flex-1 ml-64 flex flex-col h-screen overflow-hidden">
+
+    <!-- Top bar -->
+    <header class="flex justify-between items-center px-6 h-14 bg-[#0F1115] border-b border-[#2D3139] z-10 flex-shrink-0">
+      <span class="font-space text-xs uppercase tracking-widest text-[#00FF85]" id="page-title">Data Ingestion</span>
+      <div class="flex items-center gap-2 border border-outline-variant px-3 py-1">
+        <span class="w-2 h-2 bg-primary-fixed rounded-full"></span>
+        <span class="font-space text-[11px] uppercase tracking-wider text-on-surface-variant">Engine Online</span>
+      </div>
+    </header>
+
+    <!-- ───── UPLOAD VIEW ───── -->
+    <div id="view-upload" class="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
+
+      <!-- Drop zone -->
+      <div id="upload-zone"
+        class="flex-1 border border-outline-variant bg-surface-container-lowest flex flex-col items-center justify-center p-8 cursor-pointer relative overflow-hidden min-h-[380px] transition-colors duration-200 group"
+        onclick="document.getElementById('file-input').click()"
+        ondragover="event.preventDefault();this.classList.add('!border-primary-container')"
+        ondragleave="this.classList.remove('!border-primary-container')"
+        ondrop="handleDrop(event)">
+        <input type="file" id="file-input" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" class="hidden" onchange="setFile(this.files[0])"/>
+        <div class="absolute inset-0 pointer-events-none opacity-20" style="background-image:linear-gradient(to right,#333539 1px,transparent 1px),linear-gradient(to bottom,#333539 1px,transparent 1px);background-size:40px 40px"></div>
+        <div class="relative z-10 flex flex-col items-center text-center">
+          <div class="w-20 h-20 mb-4 flex items-center justify-center bg-surface border border-outline-variant group-hover:border-primary-container transition-colors">
+            <span class="material-symbols-outlined text-[40px] text-on-surface-variant group-hover:text-primary-container transition-colors">cloud_upload</span>
+          </div>
+          <h2 class="font-lexend text-3xl font-bold text-on-surface mb-2" id="drop-label">Drag &amp; Drop Footage</h2>
+          <p class="text-sm text-on-surface-variant max-w-md mb-2">MP4 · MOV · WebM &nbsp;·&nbsp; max 100 MB &nbsp;·&nbsp; AI event detection on completion</p>
+          <p class="text-[11px] text-on-surface-variant/70 max-w-md mb-6 italic">Trim clips to 2 min for now — full match support is coming.</p>
+          <button class="bg-primary-container text-on-primary-container hover:bg-primary-fixed transition-colors px-8 py-3 font-space text-xs uppercase tracking-widest">Browse Files</button>
+        </div>
+      </div>
+
+      <!-- Processing queue -->
+      <div>
+        <div class="flex justify-between items-center mb-2 border-b border-surface-variant pb-2">
+          <h3 class="font-space text-[11px] uppercase tracking-widest text-on-surface">Processing Queue</h3>
+          <span class="text-xs text-on-surface-variant" id="queue-status">0 Active</span>
+        </div>
+        <div id="queue-item" class="hidden bg-surface-container border border-surface-variant flex items-center p-4 gap-4">
+          <span class="material-symbols-outlined text-on-surface-variant">movie</span>
+          <div class="flex-1 min-w-0">
+            <div class="flex justify-between items-baseline mb-1">
+              <span class="text-sm text-on-surface font-medium truncate mr-2" id="queue-filename">—</span>
+              <span class="text-xs text-primary-fixed flex-shrink-0" id="queue-pct">0%</span>
+            </div>
+            <div class="w-full bg-surface-variant h-1 overflow-hidden">
+              <div class="bg-primary-fixed h-full transition-all duration-500 ease-out" id="queue-bar" style="width:0%"></div>
+            </div>
+            <div class="text-[11px] text-on-surface-variant mt-1" id="queue-label">Uploading...</div>
+          </div>
+          <button class="p-2 text-on-surface-variant hover:text-error transition-colors flex-shrink-0" onclick="cancelJob()">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+        <div id="queue-empty" class="text-xs text-on-surface-variant text-center py-4">
+          <span id="queue-empty-text">No active jobs</span>
+          <button id="queue-view-prev" class="hidden ml-2 text-primary-fixed hover:underline font-space uppercase tracking-wider" onclick="showView('results')">· View previous analysis</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ───── RESULTS VIEW ───── -->
+    <div id="view-results" class="hidden flex-1 flex flex-col overflow-hidden">
+
+      <!-- Stats bar -->
+      <div class="flex items-center gap-5 px-6 py-3 border-b border-surface-variant bg-surface flex-shrink-0 overflow-x-auto">
+        <div class="flex flex-col min-w-[88px]" title="Percentage of frames where the ball was detected">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Ball Detection</span>
+          <span class="font-lexend text-2xl font-bold text-primary-container" id="stat-detection">—</span>
+        </div>
+        <div class="w-px h-10 bg-outline-variant flex-shrink-0"></div>
+        <div class="flex flex-col min-w-[60px] cursor-pointer group" onclick="setFilter('hit'); showView('results')" title="Filter by hits">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider group-hover:text-[#a78bfa] transition-colors">Hits</span>
+          <span class="font-lexend text-2xl font-bold text-on-surface group-hover:text-[#a78bfa] transition-colors" id="stat-hits">—</span>
+        </div>
+        <div class="flex flex-col min-w-[60px] cursor-pointer group" onclick="setFilter('dig'); showView('results')" title="Filter by digs">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider group-hover:text-[#34d399] transition-colors">Digs</span>
+          <span class="font-lexend text-2xl font-bold text-on-surface group-hover:text-[#34d399] transition-colors" id="stat-digs">—</span>
+        </div>
+        <div class="flex flex-col min-w-[60px] cursor-pointer group" onclick="setFilter('serve'); showView('results')" title="Filter by serves">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider group-hover:text-[#fb923c] transition-colors">Serves</span>
+          <span class="font-lexend text-2xl font-bold text-on-surface group-hover:text-[#fb923c] transition-colors" id="stat-serves">—</span>
+        </div>
+        <div class="flex flex-col min-w-[60px] cursor-pointer group" onclick="setFilter('rally'); showView('results')" title="Filter by rallies">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider group-hover:text-[#38bdf8] transition-colors">Rallies</span>
+          <span class="font-lexend text-2xl font-bold text-on-surface group-hover:text-[#38bdf8] transition-colors" id="stat-rallies">—</span>
+        </div>
+        <div class="w-px h-10 bg-outline-variant flex-shrink-0"></div>
+        <div class="flex flex-col min-w-[72px]">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Duration</span>
+          <span class="font-lexend text-2xl font-bold text-on-surface" id="stat-duration">—</span>
+        </div>
+        <div class="flex flex-col min-w-[72px]">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">Frames</span>
+          <span class="font-lexend text-2xl font-bold text-on-surface" id="stat-frames">—</span>
+        </div>
+        <div class="flex flex-col min-w-[55px]">
+          <span class="font-space text-[10px] text-on-surface-variant uppercase tracking-wider">FPS</span>
+          <span class="font-lexend text-2xl font-bold text-on-surface" id="stat-fps">—</span>
+        </div>
+        <div class="ml-auto flex-shrink-0">
+          <button onclick="showView('upload')" class="flex items-center gap-2 px-4 py-2 border border-outline-variant text-on-surface-variant hover:text-on-surface hover:bg-surface-variant transition-colors text-xs font-space uppercase tracking-wider">
+            <span class="material-symbols-outlined text-sm">cloud_upload</span>New Upload
+          </button>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="flex-1 flex overflow-hidden min-h-0">
+
+        <!-- Left: video + timeline -->
+        <div class="flex-1 flex flex-col min-w-0 border-r border-outline-variant overflow-hidden">
+          <div class="flex-1 bg-black min-h-0 overflow-hidden">
+            <video id="output-video" controls playsinline preload="metadata" class="w-full h-full object-contain"></video>
+          </div>
+          <!-- Video toolbar -->
+          <div class="flex-shrink-0 flex items-center gap-3 px-4 py-2 bg-surface-container border-t border-outline-variant">
+            <div class="flex items-center gap-1">
+              <button onclick="stepFrame(-1)" title="Previous frame (←)" class="p-1.5 text-on-surface-variant hover:text-on-surface hover:bg-surface-variant transition-colors">
+                <span class="material-symbols-outlined text-[18px]">first_page</span>
+              </button>
+              <button onclick="stepFrame(1)" title="Next frame (→)" class="p-1.5 text-on-surface-variant hover:text-on-surface hover:bg-surface-variant transition-colors">
+                <span class="material-symbols-outlined text-[18px]">last_page</span>
+              </button>
+            </div>
+            <div class="w-px h-5 bg-outline-variant"></div>
+            <div class="flex items-center gap-2">
+              <span class="font-space text-[10px] uppercase tracking-widest text-on-surface-variant">Speed</span>
+              <select id="speed-select" onchange="setPlaybackRate(this.value)" class="bg-surface border border-outline-variant text-on-surface text-xs font-space py-1 px-2 focus:outline-none focus:border-primary-fixed">
+                <option value="0.25">0.25×</option>
+                <option value="0.5">0.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select>
+            </div>
+            <div class="ml-auto flex items-center gap-1">
+              <button onclick="jumpEvent(-1)" title="Previous event" class="flex items-center gap-1 px-2.5 py-1 border border-outline-variant text-on-surface-variant hover:text-on-surface hover:bg-surface-variant transition-colors text-[10px] font-space uppercase tracking-wider">
+                <span class="material-symbols-outlined text-sm">chevron_left</span>Prev Event
+              </button>
+              <button onclick="jumpEvent(1)" title="Next event" class="flex items-center gap-1 px-2.5 py-1 border border-outline-variant text-on-surface-variant hover:text-on-surface hover:bg-surface-variant transition-colors text-[10px] font-space uppercase tracking-wider">
+                Next Event<span class="material-symbols-outlined text-sm">chevron_right</span>
+              </button>
+            </div>
+          </div>
+          <!-- Timeline -->
+          <div class="flex-shrink-0 border-t border-outline-variant bg-surface p-4">
+            <div class="flex justify-between items-center mb-2">
+              <span class="font-space text-[10px] uppercase tracking-widest text-on-surface-variant">Ball Presence &amp; Hit Timeline</span>
+            </div>
+            <div class="relative">
+              <canvas id="timeline-canvas" class="w-full rounded-sm" style="height:72px;display:block;background:#0c0e12;"></canvas>
+              <div id="timeline-tooltip" class="hidden absolute pointer-events-none bg-surface-container-highest border border-outline-variant px-2 py-1 text-[10px] font-space whitespace-nowrap z-10"></div>
+            </div>
+            <div class="flex justify-between mt-1.5 px-0.5">
+              <span class="font-space text-[10px] text-surface-variant">0s</span>
+              <span class="font-space text-[10px] text-surface-variant" id="tl-mid">—</span>
+              <span class="font-space text-[10px] text-surface-variant" id="tl-end">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: events panel -->
+        <div class="w-80 flex-shrink-0 flex flex-col overflow-hidden bg-surface">
+          <!-- Header -->
+          <div class="px-4 pt-4 pb-3 border-b border-outline-variant bg-surface-container flex-shrink-0">
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="font-space text-xs uppercase tracking-widest text-on-background">Event Log</h3>
+              <button onclick="toggleSort()" class="flex items-center gap-1 px-2 py-1 border border-outline-variant text-on-surface-variant hover:text-on-surface hover:bg-surface-variant transition-colors text-[10px] font-space uppercase tracking-wider">
+                <span class="material-symbols-outlined text-sm">swap_vert</span>
+                <span id="sort-label">Time</span>
+              </button>
+            </div>
+            <!-- Filter chips -->
+            <div class="flex gap-1.5 overflow-x-auto pb-1">
+              <button onclick="setFilter('all')"   id="chip-all"   class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">All</button>
+              <button onclick="setFilter('hit')"   id="chip-hit"   class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Hits</button>
+              <button onclick="setFilter('dig')"   id="chip-dig"   class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Digs</button>
+              <button onclick="setFilter('serve')" id="chip-serve" class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Serves</button>
+              <button onclick="setFilter('rally')" id="chip-rally" class="chip px-3 py-1 font-space text-[10px] uppercase whitespace-nowrap border transition-colors rounded-sm">Rallies</button>
+            </div>
+          </div>
+          <!-- List -->
+          <div id="events-list" class="flex-1 overflow-y-auto bg-surface-dim"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+
+  <!-- Coming Soon modal -->
+  <div id="coming-soon-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center" onclick="hideComingSoon()">
+    <div class="bg-surface-container border border-outline-variant p-8 max-w-sm w-full mx-4 text-center" onclick="event.stopPropagation()">
+      <span class="material-symbols-outlined text-[40px] text-on-surface-variant mb-4 block" id="coming-soon-icon">construction</span>
+      <h2 class="font-lexend text-xl font-bold text-on-surface mb-2" id="coming-soon-title">Coming Soon</h2>
+      <p class="text-sm text-on-surface-variant mb-6" id="coming-soon-desc">This feature is under development.</p>
+      <button onclick="hideComingSoon()" class="bg-primary-container text-on-primary-container hover:bg-primary-fixed transition-colors px-6 py-2 font-space text-xs uppercase tracking-widest">Got it</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-6 right-6 bg-error-container text-on-error-container px-4 py-3 text-sm z-50 max-w-xs"></div>
+
+<script>
+const API = "http://localhost:8001";
+let selectedFile   = null;
+let analysisResult = null;
+let currentJobId   = null;
+let activeFilter   = "all";
+let sortOrder      = "time";
+let selectedEventKey = null;
+
+// ── Nav ──────────────────────────────────────────────────────────────────────
+
+function _navItem(id, icon, label, active) {
+  const li = document.getElementById(id);
+  const a  = li.querySelector("a");
+  if (active) {
+    a.className = "flex items-center gap-4 px-5 py-4 bg-[#1A1D23] border-l-4 border-[#00FF85] text-[#00FF85] font-bold transition-all duration-150 -ml-px";
+  } else {
+    a.className = "flex items-center gap-4 px-6 py-4 text-gray-500 hover:bg-[#1A1D23] hover:text-white transition-all duration-150";
+  }
+  a.innerHTML = `<span class="material-symbols-outlined text-[20px]">${icon}</span><span>${label}</span>`;
+}
+
+function showView(view) {
+  const goResults = view === "results" && analysisResult;
+  document.getElementById("view-upload").classList.toggle("hidden",  goResults);
+  document.getElementById("view-results").classList.toggle("hidden", !goResults);
+  _navItem("nav-upload",   "cloud_upload", "Video Upload",   !goResults);
+  _navItem("nav-analysis", "analytics",   "Match Analysis",  goResults);
+  document.getElementById("page-title").textContent = goResults ? "Match Analysis" : "Data Ingestion";
+  if (goResults) {
+    setTimeout(() => renderTimeline(analysisResult), 50);
+  } else {
+    document.getElementById("drop-label").textContent = "Drag & Drop Footage";
+    const prevLink = document.getElementById("queue-view-prev");
+    if (prevLink) prevLink.classList.toggle("hidden", !analysisResult);
+  }
+}
+
+function showComingSoon(feature) {
+  const icons = { "Player Data": "query_stats", "Heatmaps": "grain", "Settings": "settings" };
+  const descs = {
+    "Player Data": "Per-player hit counts, court positioning, and performance trends are coming in a future update.",
+    "Heatmaps":    "Ball trajectory heatmaps and player movement density maps are coming in a future update.",
+    "Settings":    "Model settings, detection thresholds, and export options are coming in a future update.",
+  };
+  document.getElementById("coming-soon-icon").textContent  = icons[feature] || "construction";
+  document.getElementById("coming-soon-title").textContent = feature;
+  document.getElementById("coming-soon-desc").textContent  = descs[feature] || "This feature is under development.";
+  document.getElementById("coming-soon-modal").classList.remove("hidden");
+}
+
+function hideComingSoon() {
+  document.getElementById("coming-soon-modal").classList.add("hidden");
+}
+
+// ── File / upload ─────────────────────────────────────────────────────────────
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById("upload-zone").classList.remove("!border-primary-container");
+  const f = e.dataTransfer.files[0];
+  if (f) setFile(f);
+}
+
+function setFile(file) {
+  selectedFile = file;
+  document.getElementById("drop-label").textContent = file.name;
+  analyze();
+}
+
+function setProgress(pct, label) {
+  document.getElementById("queue-bar").style.width  = pct + "%";
+  document.getElementById("queue-pct").textContent  = pct + "%";
+  document.getElementById("queue-label").textContent = label;
+  document.getElementById("queue-filename").textContent = selectedFile?.name || "—";
+}
+
+function showQueue(on) {
+  document.getElementById("queue-item").classList.toggle("hidden", !on);
+  document.getElementById("queue-empty").classList.toggle("hidden",  on);
+  document.getElementById("queue-status").textContent = on ? "1 Active" : "0 Active";
+}
+
+// ── Analyze ───────────────────────────────────────────────────────────────────
+
+async function analyze() {
+  if (!selectedFile) return;
+  showQueue(true);
+  setProgress(3, "Uploading...");
+
+  currentJobId = crypto.randomUUID();
+  const form   = new FormData();
+  form.append("file", selectedFile);
+
+  // Poll backend for real frame-level progress. Maps 0..total frames to 5..92%
+  // of the bar, leaving room for upload (0–5%) and finalization (92–100%).
+  let sawProgress = false;
+  const pollTimer = setInterval(async () => {
+    if (!currentJobId) return;
+    try {
+      const r = await fetch(`${API}/progress/${currentJobId}`);
+      if (!r.ok) return;
+      const p = await r.json();
+      if (p.active && p.total > 0) {
+        sawProgress = true;
+        const frac = Math.min(1, p.processed / p.total);
+        const pct  = 5 + Math.round(frac * 87);
+        setProgress(pct, `Analyzing frames (${p.processed} / ${p.total})...`);
+      } else if (!sawProgress) {
+        setProgress(5, "Starting analysis...");
+      }
+    } catch {}
+  }, 300);
+
+  let data;
+  try {
+    const resp = await fetch(`${API}/analyze?job_id=${currentJobId}`, { method: "POST", body: form });
+    if (!resp.ok) {
+      clearInterval(pollTimer);
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      if (resp.status === 499) { showQueue(false); currentJobId = null; return; }
+      throw new Error(err.detail || "Server error");
+    }
+    setProgress(95, "Finalizing video...");
+    data = await resp.json();
+  } catch (e) {
+    clearInterval(pollTimer);
+    if (e.name !== "AbortError") showToast("Error: " + e.message);
+    showQueue(false);
+    currentJobId = null;
+    return;
+  }
+  clearInterval(pollTimer);
+
+  setProgress(100, "Done!");
+  setTimeout(() => showQueue(false), 800);
+  currentJobId   = null;
+  analysisResult = data;
+  renderResults(data);
+  showView("results");
+}
+
+async function cancelJob() {
+  if (!currentJobId) return;
+  await fetch(`${API}/cancel/${currentJobId}`, { method: "POST" }).catch(() => {});
+  currentJobId = null;
+  showQueue(false);
+  showToast("Cancelled.");
+}
+
+// ── Results ───────────────────────────────────────────────────────────────────
+
+function renderResults(data) {
+  document.getElementById("stat-detection").textContent = data.ball_detection_rate + "%";
+  document.getElementById("stat-hits").textContent      = data.events?.total_hits   ?? "—";
+  document.getElementById("stat-digs").textContent      = data.events?.total_digs   ?? "—";
+  document.getElementById("stat-serves").textContent    = data.events?.total_serves ?? "—";
+  document.getElementById("stat-rallies").textContent   = data.events?.rallies?.length ?? "—";
+  document.getElementById("stat-duration").textContent  = data.duration_seconds + "s";
+  document.getElementById("stat-frames").textContent    = data.frame_count.toLocaleString();
+  document.getElementById("stat-fps").textContent       = data.fps;
+  document.getElementById("tl-end").textContent         = data.duration_seconds + "s";
+  document.getElementById("tl-mid").textContent         = (data.duration_seconds / 2).toFixed(1) + "s";
+  const vid = document.getElementById("output-video");
+  vid.src = API + data.output_video;
+  vid.playbackRate = 1;
+  const speedSel = document.getElementById("speed-select");
+  if (speedSel) speedSel.value = "1";
+  selectedEventKey = null;
+  renderEventList();
+}
+
+// ── Event list ────────────────────────────────────────────────────────────────
+
+const BADGE = {
+  hit:   { bg: "rgba(124,58,237,0.13)", color: "#a78bfa", border: "rgba(124,58,237,0.33)" },
+  dig:   { bg: "rgba(5,150,105,0.13)",  color: "#34d399", border: "rgba(5,150,105,0.33)"  },
+  serve: { bg: "rgba(217,119,6,0.13)",  color: "#fb923c", border: "rgba(217,119,6,0.33)"  },
+  rally: { bg: "rgba(8,145,178,0.13)",  color: "#38bdf8", border: "rgba(8,145,178,0.33)"  },
+};
+
+function setFilter(f) {
+  activeFilter = f;
+  document.querySelectorAll(".chip").forEach(btn => {
+    const key = btn.id.replace("chip-", "");
+    const on  = key === f;
+    btn.classList.toggle("chip-active",   on);
+    btn.classList.toggle("chip-inactive", !on);
+  });
+  renderEventList();
+}
+
+function toggleSort() {
+  sortOrder = sortOrder === "time" ? "type" : "time";
+  document.getElementById("sort-label").textContent = sortOrder === "time" ? "Time" : "Type";
+  renderEventList();
+}
+
+function renderEventList() {
+  if (!analysisResult) return;
+  const data = analysisResult;
+  const list = document.getElementById("events-list");
+  list.innerHTML = "";
+
+  let events = [];
+  (data.events?.hits    || []).forEach(h => events.push({ type: "hit",   ...h }));
+  (data.events?.digs    || []).forEach(h => events.push({ type: "dig",   ...h }));
+  (data.events?.serves  || []).forEach(h => events.push({ type: "serve", ...h }));
+  (data.events?.rallies || []).forEach(r => events.push({ type: "rally", ...r }));
+
+  if (activeFilter !== "all") events = events.filter(e => e.type === activeFilter);
+
+  if (sortOrder === "time") {
+    events.sort((a, b) => (a.time_seconds ?? a.start_time) - (b.time_seconds ?? b.start_time));
+  } else {
+    const ord = { serve: 0, hit: 1, dig: 2, rally: 3 };
+    events.sort((a, b) => ord[a.type] - ord[b.type] || (a.time_seconds ?? a.start_time) - (b.time_seconds ?? b.start_time));
+  }
+
+  if (events.length === 0) {
+    list.innerHTML = '<div class="p-8 text-center text-on-surface-variant text-xs font-space uppercase tracking-wider">No events found</div>';
+    return;
+  }
+
+  events.forEach(ev => {
+    const time = ev.type === "rally" ? ev.start_time : ev.time_seconds;
+    const frame = ev.type === "rally" ? ev.start_frame : ev.frame;
+    const key = `${ev.type}-${frame}`;
+    const desc = ev.type === "rally"
+      ? `${ev.duration_seconds}s duration`
+      : ev.type.charAt(0).toUpperCase() + ev.type.slice(1);
+    const b = BADGE[ev.type];
+    const isSelected = key === selectedEventKey;
+
+    const row = document.createElement("div");
+    row.className = `border-b border-outline-variant px-4 py-3 flex gap-3 cursor-pointer transition-colors ${isSelected ? "bg-surface-variant border-l-4 border-l-primary-fixed" : "hover:bg-surface-variant"}`;
+    row.innerHTML = `
+      <div class="w-11 font-mono text-xs text-on-surface-variant pt-0.5 flex-shrink-0">${fmtTime(time)}</div>
+      <div class="flex-1 flex flex-col gap-1 min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="inline-block px-2 py-0.5 text-[10px] font-space uppercase rounded-sm"
+                style="background:${b.bg};color:${b.color};border:1px solid ${b.border}">${ev.type}</span>
+          <span class="text-xs font-space text-on-background truncate">${desc}</span>
+        </div>
+      </div>
+    `;
+    row.addEventListener("click", () => {
+      const vid = document.getElementById("output-video");
+      vid.pause();
+      vid.currentTime = time;
+      selectedEventKey = key;
+      // Defer re-render so the DOM rebuild doesn't fire a ghost click on the
+      // newly-created first row (which has time≈0) before this event finishes.
+      setTimeout(renderEventList, 0);
+    });
+    list.appendChild(row);
+  });
+}
+
+// ── Timeline canvas ───────────────────────────────────────────────────────────
+
+function renderTimeline(data) {
+  const canvas = document.getElementById("timeline-canvas");
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W   = canvas.offsetWidth;
+  if (!W) return;
+  const H = 72;
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+
+  const total = data.frame_count;
+  if (!total) return;
+
+  const LEGEND_W = 54, TW = W - LEGEND_W;
+  const EY = 4, RY = 32, BY = 52;
+  const fx = f => LEGEND_W + (f / total) * TW;
+
+  ctx.fillStyle = "#0c0e12"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#080a0e"; ctx.fillRect(0, 0, LEGEND_W, H);
+
+  ctx.font = "9px 'Space Grotesk', sans-serif";
+  ctx.fillStyle = "#a78bfa"; ctx.fillText("hits",    6, EY + 9);
+  ctx.fillStyle = "#34d399"; ctx.fillText("digs",    6, EY + 19);
+  ctx.fillStyle = "#fb923c"; ctx.fillText("serves",  6, EY + 29);
+  ctx.fillStyle = "#38bdf8"; ctx.fillText("rallies", 6, RY + 11);
+  ctx.fillStyle = "#00ff85"; ctx.fillText("ball",    6, BY + 10);
+
+  (data.events?.rallies || []).forEach(r => {
+    ctx.fillStyle = "rgba(56,189,248,0.18)";
+    ctx.fillRect(fx(r.start_frame), RY, fx(r.end_frame) - fx(r.start_frame), 16);
+  });
+
+  const ballSet = new Set(data.ball_positions.map(p => p.frame));
+  const bw = Math.max(1, TW / total * 1.5);
+  ctx.fillStyle = "#166534";
+  for (let f = 0; f < total; f++) {
+    if (ballSet.has(f)) ctx.fillRect(fx(f), BY, bw, 14);
+  }
+
+  const mark = (evs, color, y) => {
+    ctx.fillStyle = color;
+    (evs || []).forEach(e => ctx.fillRect(fx(e.frame) - 1, y, 2, 8));
+  };
+  mark(data.events?.hits,   "#a78bfa", EY);
+  mark(data.events?.digs,   "#34d399", EY + 10);
+  mark(data.events?.serves, "#fb923c", EY + 20);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function fmtTime(s) {
+  const m   = Math.floor(s / 60);
+  const sec = (s % 60).toFixed(1).padStart(4, "0");
+  return `${m}:${sec}`;
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  setTimeout(() => t.classList.add("hidden"), 5000);
+}
+
+window.addEventListener("resize", () => { if (analysisResult) renderTimeline(analysisResult); });
+
+// ── Video toolbar helpers ────────────────────────────────────────────────────
+
+function setPlaybackRate(v) {
+  document.getElementById("output-video").playbackRate = parseFloat(v);
+}
+
+function stepFrame(dir) {
+  const vid = document.getElementById("output-video");
+  const fps = analysisResult?.fps || 30;
+  vid.pause();
+  vid.currentTime = Math.max(0, vid.currentTime + dir / fps);
+}
+
+function _sortedEventsAll() {
+  if (!analysisResult) return [];
+  const evs = [];
+  (analysisResult.events?.hits    || []).forEach(h => evs.push({ type: "hit",   ...h }));
+  (analysisResult.events?.digs    || []).forEach(h => evs.push({ type: "dig",   ...h }));
+  (analysisResult.events?.serves  || []).forEach(h => evs.push({ type: "serve", ...h }));
+  (analysisResult.events?.rallies || []).forEach(r => evs.push({ type: "rally", ...r }));
+  evs.sort((a, b) => (a.time_seconds ?? a.start_time) - (b.time_seconds ?? b.start_time));
+  return evs;
+}
+
+function jumpEvent(dir) {
+  const evs = _sortedEventsAll();
+  if (!evs.length) return;
+  const vid = document.getElementById("output-video");
+  const cur = vid.currentTime;
+  const evTime = ev => ev.time_seconds ?? ev.start_time;
+  const evKey  = ev => `${ev.type}-${ev.type === "rally" ? ev.start_frame : ev.frame}`;
+
+  const next = dir > 0
+    ? evs.find(ev => evTime(ev) > cur + 0.05)
+    : [...evs].reverse().find(ev => evTime(ev) < cur - 0.05);
+
+  if (next !== undefined) {
+    vid.pause();
+    vid.currentTime = evTime(next);
+    selectedEventKey = evKey(next);
+    setTimeout(renderEventList, 0);
+  }
+}
+
+// ── Timeline interaction ─────────────────────────────────────────────────────
+
+const TL_LEGEND_W = 54;
+
+function _timelineSeek(e, play=false) {
+  if (!analysisResult) return;
+  const canvas  = document.getElementById("timeline-canvas");
+  const rect    = canvas.getBoundingClientRect();
+  const x       = e.clientX - rect.left;
+  if (x < TL_LEGEND_W) return;
+  const frac = (x - TL_LEGEND_W) / (rect.width - TL_LEGEND_W);
+  const vid  = document.getElementById("output-video");
+  vid.pause();
+  vid.currentTime = frac * analysisResult.duration_seconds;
+}
+
+document.getElementById("timeline-canvas").addEventListener("click", e => _timelineSeek(e));
+document.getElementById("timeline-canvas").style.cursor = "pointer";
+
+document.getElementById("timeline-canvas").addEventListener("mousemove", e => {
+  if (!analysisResult) return;
+  const canvas  = e.currentTarget;
+  const tip     = document.getElementById("timeline-tooltip");
+  const rect    = canvas.getBoundingClientRect();
+  const x       = e.clientX - rect.left;
+  if (x < TL_LEGEND_W) { tip.classList.add("hidden"); return; }
+
+  const trackW = rect.width - TL_LEGEND_W;
+  const total  = analysisResult.frame_count;
+  const frame  = (x - TL_LEGEND_W) / trackW * total;
+  const time   = frame / (analysisResult.fps || 30);
+
+  // Find nearest event marker within ~1% of track width
+  const threshPx = Math.max(6, trackW * 0.01);
+  let nearest = null, nearestDist = Infinity;
+  const scan = (evs, type) => (evs || []).forEach(ev => {
+    const ex = TL_LEGEND_W + (ev.frame / total) * trackW;
+    const d  = Math.abs(ex - x);
+    if (d < threshPx && d < nearestDist) {
+      nearestDist = d;
+      nearest = { type, time: ev.time_seconds };
+    }
+  });
+  scan(analysisResult.events?.hits,   "hit");
+  scan(analysisResult.events?.digs,   "dig");
+  scan(analysisResult.events?.serves, "serve");
+
+  // Rallies: hovered over a rally band
+  (analysisResult.events?.rallies || []).forEach(r => {
+    const sx = TL_LEGEND_W + (r.start_frame / total) * trackW;
+    const ex = TL_LEGEND_W + (r.end_frame / total) * trackW;
+    if (x >= sx && x <= ex && !nearest) {
+      nearest = { type: "rally", time: r.start_time, duration: r.duration_seconds };
+    }
+  });
+
+  if (nearest) {
+    const label = nearest.type === "rally"
+      ? `RALLY · ${nearest.duration}s @ ${fmtTime(nearest.time)}`
+      : `${nearest.type.toUpperCase()} @ ${fmtTime(nearest.time)}`;
+    tip.textContent = label;
+    tip.style.color = BADGE[nearest.type]?.color || "#e2e2e8";
+  } else {
+    tip.textContent = fmtTime(time);
+    tip.style.color = "#e2e2e8";
+  }
+  tip.classList.remove("hidden");
+  tip.style.left = Math.min(x + 10, rect.width - 140) + "px";
+  tip.style.top  = "-28px";
+});
+
+document.getElementById("timeline-canvas").addEventListener("mouseleave", () => {
+  document.getElementById("timeline-tooltip").classList.add("hidden");
+});
+
+// Keyboard shortcuts: arrow keys step frames, shift+arrow jump events
+document.addEventListener("keydown", e => {
+  if (!analysisResult) return;
+  const tgt = e.target;
+  if (tgt && (tgt.tagName === "INPUT" || tgt.tagName === "SELECT" || tgt.tagName === "TEXTAREA")) return;
+  if (e.key === "ArrowRight") { e.shiftKey ? jumpEvent(1)  : stepFrame(1);  e.preventDefault(); }
+  if (e.key === "ArrowLeft")  { e.shiftKey ? jumpEvent(-1) : stepFrame(-1); e.preventDefault(); }
+});
+
+// Init
+showView("upload");
+setFilter("all");
+</script>
+</body>
+</html>
